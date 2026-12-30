@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#10263A">
+<title>내 지식 통장</title>
+<style>
+/* ===================== 1. 디자인 메모 =====================
+   이 페이지가 될 수 있는 것 셋:
+   1) 종이 통장 — 딥네이비 표지, 금박 테두리, 크림 내지의 가로 줄 원장
+   2) 금고(vault) — 강철 회색, 번호 자물쇠, 금괴 계수판
+   3) 증권 거래소 전광판 — 검은 바탕, 초록·빨강 숫자
+   고른 것: 종이 통장. 오늘 윤숙님이 '내 지식 통장'이라는 물건 자체를 착안했고,
+   표지·거래 줄·도장이라는 통장의 뼈대가 화면 전체를 이룬다.
+   바탕은 크림 종이(#F7F6F2), 표지와 탭은 딥네이비(#10263A), 금박 황동색(#C59B3B)이
+   테두리·번호·점수·도장에 쓰인다. 다크 모드는 조명을 낮춘 같은 통장이다.
+   ============================================================ */
+
+:root{
+  --bg:#F7F6F2;
+  --paper:#FFFDF8; --paper-2:#F2EDE0;
+  --ink:#14222E; --ink-2:#4B5A65; --ink-3:#5E6B75;
+  --line:rgba(16,38,58,.14); --line-2:rgba(16,38,58,.30);
+  --navy:#10263A; --navy-ink:#F7F6F2;
+  --cover:#10263A; --bar:#10263A; --tabbar:#10263A;
+  --gold:#C59B3B; --gold-2:#DDB964; --gold-deep:#7A5A17; --gold-soft:rgba(197,155,59,.15);
+  --field:#FFFFFF;
+  --btn-bg:#10263A; --btn-ink:#F7F6F2;
+  --err:#A6332E;
+  --shadow:0 1px 2px rgba(16,38,58,.05), 0 14px 30px -20px rgba(16,38,58,.45);
+  --serif:"Hahmlet","Nanum Myeongjo","Noto Serif KR",serif;
+  --sans:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Pretendard",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0A141D;
+    --paper:#122330; --paper-2:#182B39;
+    --ink:#EDE8DC; --ink-2:#B3BDC4; --ink-3:#93A1AA;
+    --line:rgba(237,232,220,.14); --line-2:rgba(237,232,220,.30);
+    --navy:#173246; --navy-ink:#F3EEE2;
+    --cover:#152F42; --bar:#13293A; --tabbar:#0F2333;
+    --gold:#D9B76A; --gold-2:#E8C987; --gold-deep:#E6C57F; --gold-soft:rgba(217,183,106,.13);
+    --field:#0F1F2B;
+    --btn-bg:#D9B76A; --btn-ink:#10263A;
+    --err:#FF9E92;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 16px 32px -22px rgba(0,0,0,.9);
+  }
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%; background:var(--bg)}
+body{
+  margin:0; background-color:var(--bg); color:var(--ink);
+  background-image:radial-gradient(120% 44% at 50% -8%, var(--gold-soft), transparent 62%);
+  background-repeat:no-repeat;
+  font-family:var(--sans); font-size:16px; line-height:1.6; letter-spacing:-.002em;
+  word-break:keep-all; overflow-wrap:anywhere;
+  -webkit-tap-highlight-color:transparent;
+  padding-bottom:calc(92px + env(safe-area-inset-bottom));
+  min-height:100vh;
+}
+button{font:inherit; color:inherit; font-family:inherit}
+a{color:inherit}
+p{margin:0}
+h1,h2,h3{margin:0}
+::selection{background:var(--gold-soft)}
+:focus-visible{outline:2.5px solid var(--gold); outline-offset:2px; border-radius:6px}
+.shell{max-width:820px; margin:0 auto; padding:0 16px; min-width:0}
+.panel{min-width:0}
+
+/* ===================== 2. 상단 컴팩트 머리 ===================== */
+.topbar{
+  display:none; position:sticky; top:0; z-index:40;
+  background:var(--bar); color:#F7F6F2;
+  border-bottom:1px solid rgba(197,155,59,.55);
+  padding-top:env(safe-area-inset-top);
+}
+body:not([data-tab="cover"]) .topbar{display:block}
+.topbar-in{max-width:820px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 16px; min-height:50px}
+.tb-title{font-family:var(--serif); font-size:18px; font-weight:600; letter-spacing:.02em; color:#F1D48C; white-space:nowrap}
+.tb-stats{display:flex; align-items:baseline; gap:12px; min-width:0}
+.tb-stat{display:inline-flex; align-items:baseline; gap:3px; white-space:nowrap; font-size:12.5px; color:#B8C6CF; font-weight:600}
+.tb-stat b{font-family:var(--mono); font-size:16px; font-weight:700; color:#F7F6F2; letter-spacing:-.01em}
+.tb-u{font-size:12px; color:#DDB964}
+
+/* ===================== 3. 표지 ===================== */
+.cover{
+  position:relative; margin-top:14px; border-radius:18px; overflow:hidden;
+  background-color:var(--cover); color:#F7F6F2;
+  background-image:
+    repeating-linear-gradient(115deg, rgba(221,185,100,.055) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(25deg, rgba(221,185,100,.04) 0 1px, transparent 1px 13px),
+    radial-gradient(120% 90% at 100% 0%, rgba(197,155,59,.22), transparent 55%);
+  padding:26px 20px 20px;
+  box-shadow:0 24px 44px -28px rgba(16,38,58,.85);
+}
+.cover::before{content:""; position:absolute; inset:7px; border:1px solid rgba(221,185,100,.55); border-radius:12px; pointer-events:none}
+.cover::after{content:""; position:absolute; inset:11px; border:1px dotted rgba(221,185,100,.22); border-radius:9px; pointer-events:none}
+.cover > *{position:relative; z-index:1}
+.cover-head{padding:2px 4px 0}
+.cover-title{font-family:var(--serif); font-size:clamp(26px,7.6vw,32px); font-weight:600; letter-spacing:.01em; line-height:1.25; color:#F7F6F2}
+.cover-owner{font-family:var(--mono); font-size:14px; letter-spacing:.02em; color:#DDB964; margin-top:4px}
+.cover-rule{height:1px; margin:16px 4px 0; background:linear-gradient(90deg, rgba(221,185,100,.9), rgba(221,185,100,.12))}
+.cover-mid{padding:18px 4px 0}
+.cov-label{font-size:15px; color:#C9D4DC; font-weight:600; letter-spacing:.02em}
+.cov-index{display:flex; align-items:baseline; gap:8px; margin-top:2px}
+.cov-index b{font-family:var(--mono); font-weight:700; font-size:clamp(50px,14.5vw,66px); line-height:1.08; letter-spacing:-.02em; color:#F7F6F2}
+.cov-index span{font-family:var(--mono); font-size:22px; font-weight:600; color:#DDB964}
+.cov-sub{margin-top:5px; font-size:14px; color:#B8C6CF; line-height:1.5}
+.royalty{margin-top:16px; border:1px solid rgba(221,185,100,.5); border-radius:12px; padding:13px 14px 12px; background:rgba(197,155,59,.10); min-width:0}
+.roy-top{display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; font-size:14.5px; font-weight:600; color:#E7D6AE}
+.mini-tag{font-style:normal; font-size:12.5px; font-weight:600; padding:2px 8px; border:1px solid rgba(221,185,100,.55); border-radius:999px; color:#DDB964; white-space:nowrap}
+.roy-amt{display:flex; align-items:baseline; gap:5px; margin-top:1px}
+.roy-amt b{font-family:var(--mono); font-size:clamp(27px,7.8vw,33px); font-weight:700; letter-spacing:-.01em; color:#F1D48C; line-height:1.2}
+.roy-amt span{font-size:17px; font-weight:600; color:#E7D6AE}
+.roy-formula{font-size:13px; color:#A9B9C4; margin-top:2px; line-height:1.5}
+.cover-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0 0; padding:0}
+.cg{background:rgba(247,246,242,.07); border:1px solid rgba(247,246,242,.14); border-radius:11px; padding:11px 9px 10px; min-width:0}
+.cg dt{font-size:12px; color:#B8C6CF; letter-spacing:0; line-height:1.4; word-break:keep-all}
+.cg dd{margin:1px 0 0; display:flex; align-items:baseline; gap:2px; font-size:13.5px; color:#DDB964; font-weight:600}
+.cg dd b{font-family:var(--mono); font-size:25px; font-weight:700; color:#F7F6F2; line-height:1.15}
+.cg small{display:block; margin-top:1px; font-size:11.5px; color:#9FB1BC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* v0.2 — GPU 배당 · 교환 가치 */
+.gpu{margin-top:12px; border:1px solid rgba(221,185,100,.5); border-radius:12px; padding:13px 14px 12px; background:rgba(247,246,242,.06); min-width:0}
+.gpu-top{display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; font-size:14.5px; font-weight:600; color:#E7D6AE}
+.gpu-two{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:stretch; gap:6px; margin-top:10px}
+.gcell{min-width:0; background:rgba(10,25,40,.45); border:1px solid rgba(221,185,100,.32); border-radius:10px; padding:9px 9px 8px}
+.gcell-k{font-size:13px; font-weight:700; color:#D7C595; line-height:1.35}
+.gcell-v{display:flex; align-items:baseline; gap:3px; margin-top:1px; white-space:nowrap}
+.gcell-v b{font-family:var(--mono); font-size:24px; font-weight:700; color:#F7F6F2; line-height:1.15; letter-spacing:-.01em}
+.gcell-v span{font-family:var(--mono); font-size:12px; font-weight:600; color:#DDB964}
+.gcell-s{font-size:11.5px; color:#A9B9C4; line-height:1.4; margin-top:1px}
+.gplus{align-self:center; font-family:var(--mono); font-size:18px; font-weight:700; color:#DDB964}
+.gpu-sum{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; margin-top:8px}
+.gsum{min-width:0; border:1px solid rgba(221,185,100,.45); border-radius:10px; padding:8px 10px 7px; background:rgba(197,155,59,.10)}
+.gsum-k{display:block; font-size:12.5px; font-weight:600; color:#D7C595; line-height:1.35}
+.gsum-v{display:flex; align-items:baseline; gap:3px; margin-top:1px; white-space:nowrap}
+.gsum-v b{font-family:var(--mono); font-size:22px; font-weight:700; color:#F1D48C; line-height:1.15}
+.gsum-v span{font-size:12.5px; font-weight:600; color:#E7D6AE}
+.gsum.pts .gsum-v b{color:#F7F6F2}
+.gpu-note{margin-top:8px; font-size:12px; color:#A9B9C4; line-height:1.5}
+
+/* v0.2 — 모두의 AI × 가치 요약 */
+.aival{margin-top:12px; padding:15px 16px 14px}
+.aival .h-sec{font-size:19px}
+.aival-rows{display:grid; gap:9px; margin:10px 0 0}
+.aival-rows > div{display:grid; grid-template-columns:100px minmax(0,1fr); gap:8px; align-items:start}
+.aival-rows dt{font-size:13.5px; font-weight:800; color:var(--ink); line-height:1.5}
+.aival-rows dd{margin:0; font-size:14px; color:var(--ink-2); line-height:1.55; min-width:0}
+.aival-rows dd b{color:var(--ink)}
+.aival-vision{margin-top:12px; padding-top:11px; border-top:1px dashed var(--line-2); font-family:var(--serif); font-size:16px; font-weight:600; color:var(--gold-deep); line-height:1.4}
+
+/* 공통 종이 시트 */
+.sheet{background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); min-width:0}
+.h-sec{font-family:var(--serif); font-size:20px; font-weight:600; letter-spacing:-.01em; line-height:1.35}
+.legend{margin-top:14px; padding:17px 16px 15px}
+.legend-list{list-style:none; margin:12px 0 0; padding:0; display:grid; gap:11px}
+.legend-list li{display:grid; grid-template-columns:62px minmax(0,1fr); gap:11px; align-items:start}
+.legend-list b{display:block; font-size:15.5px; line-height:1.45}
+.legend-list p{font-size:14px; color:var(--ink-2); line-height:1.5; margin-top:1px}
+.legend-note{margin-top:14px; padding-top:12px; border-top:1px dashed var(--line-2); font-size:14px; color:var(--ink-2); line-height:1.62}
+.legend-note b{color:var(--ink)}
+
+/* 배지 */
+.badge{display:inline-flex; align-items:center; justify-content:center; min-height:24px; padding:0 8px; border-radius:7px; font-size:12.5px; font-weight:800; letter-spacing:.01em; white-space:nowrap; line-height:1; border:1px solid transparent}
+.badge.sm{min-height:22px; padding:0 7px; font-size:12px}
+.badge.out{background:var(--navy); color:var(--navy-ink)}
+.badge.in{background:var(--gold); color:#10263A; border-color:var(--gold)}
+.badge.link{background:transparent; color:var(--ink); border-color:var(--ink-2)}
+.badge.auto{background:transparent; color:var(--gold-deep); border:1px dashed var(--gold-deep)}
+.badge.base{background:var(--gold-soft); color:var(--gold-deep); border-color:var(--gold)}
+@media (prefers-color-scheme: dark){
+  .badge.out{background:#D9B76A; color:#10263A}
+  .badge.in{background:transparent; color:#E8C987; border-color:#D9B76A}
+  .badge.link{color:#EDE8DC; border-color:#B3BDC4}
+  .badge.auto{color:#E6C57F; border-color:#E6C57F}
+  .badge.base{background:rgba(217,183,106,.13); color:#E6C57F; border-color:#D9B76A}
+}
+.ex-tag{display:inline-flex; align-items:center; min-height:20px; padding:0 6px; border-radius:6px; border:1px solid var(--line-2); background:var(--paper-2); color:var(--ink-2); font-size:11.5px; font-weight:700; white-space:nowrap; line-height:1}
+.vtag{display:inline-flex; align-items:center; min-height:20px; padding:0 5px; border-radius:5px; border:1.5px solid var(--gold-deep); color:var(--gold-deep); font-size:11.5px; font-weight:800; letter-spacing:.02em; white-space:nowrap; line-height:1}
+
+/* 표지 아래 내보내기 */
+.cover-foot{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; margin:10px 2px 0}
+.export{display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 10px; margin-left:-10px; color:var(--gold-deep); font-size:14.5px; font-weight:700; text-decoration:none; border-radius:10px}
+.export svg{width:19px; height:19px}
+.export:active{background:var(--gold-soft)}
+.ver{font-size:13px; color:var(--ink-3)}
+
+/* ===================== 4. 화면 머리 ===================== */
+.phead{padding:20px 2px 0}
+.p-title{font-family:var(--serif); font-size:clamp(24px,6.6vw,28px); font-weight:600; letter-spacing:-.01em; line-height:1.3}
+.p-sub{font-size:15px; color:var(--ink-2); line-height:1.62; margin-top:6px}
+.p-sub b{color:var(--ink); font-weight:700}
+
+/* ===================== 5. 버튼 공통 ===================== */
+.primary{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:54px; padding:0 16px; border:0; border-radius:13px; background:var(--btn-bg); color:var(--btn-ink); font-family:var(--sans); font-size:17px; font-weight:700; letter-spacing:-.01em; cursor:pointer; box-shadow:0 10px 22px -16px rgba(16,38,58,.85); transition:transform .12s}
+.primary:active{transform:scale(.992)}
+.primary svg{width:20px; height:20px; flex:0 0 auto}
+.ghost{display:flex; width:100%; align-items:center; justify-content:center; gap:7px; min-height:50px; padding:0 16px; border:1px solid var(--line-2); border-radius:12px; background:transparent; color:var(--ink-2); font-size:16px; font-weight:600; cursor:pointer}
+.toolbar{margin-top:14px}
+
+/* ===================== 6. 새 기록 폼 ===================== */
+.addform{margin-top:12px; padding:16px 15px 16px; scroll-margin-top:68px}
+.af-head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.af-title{font-family:var(--serif); font-size:20px; font-weight:600; line-height:1.35}
+.af-close{width:44px; height:44px; margin:-9px -9px -9px 0; display:grid; place-items:center; border:0; background:none; color:var(--ink-2); cursor:pointer; border-radius:10px}
+.af-close svg{width:20px; height:20px}
+.af-field{border:0; padding:0; margin:14px 0 0; min-width:0}
+.af-lab{display:block; padding:0; font-size:14.5px; font-weight:700; color:var(--ink); margin-bottom:6px}
+.typepick{display:flex; flex-wrap:wrap; gap:6px}
+.tpick{flex:1 1 calc(33.333% - 4px); min-width:0; min-height:56px; padding:4px 2px; border:1px solid var(--line-2); border-radius:10px; background:var(--paper); color:var(--ink-2); font-size:15px; font-weight:700; line-height:1.25; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px}
+.tpick small{font-size:11.5px; font-weight:600; color:var(--ink-3)}
+.tpick[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--navy-ink)}
+.tpick[aria-pressed="true"] small{color:var(--gold-2)}
+@media (prefers-color-scheme: dark){
+  .tpick[aria-pressed="true"]{background:var(--gold); border-color:var(--gold); color:#10263A}
+  .tpick[aria-pressed="true"] small{color:#4A3608}
+}
+.af-hint{font-size:13.5px; color:var(--ink-2); line-height:1.55; margin-top:6px}
+.af-input{display:block; width:100%; min-height:50px; padding:11px 13px; border:1px solid var(--line-2); border-radius:11px; background:var(--field); color:var(--ink); font-family:var(--sans); font-size:16.5px; line-height:1.5; letter-spacing:-.002em; outline:none}
+.af-input:focus{border-color:var(--gold); box-shadow:0 0 0 3px var(--gold-soft)}
+.af-area{min-height:86px; resize:vertical}
+::placeholder{color:var(--ink-3); opacity:1}
+.selwrap{position:relative}
+.selwrap select{appearance:none; -webkit-appearance:none; padding-right:42px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.selchev{position:absolute; right:13px; top:50%; transform:translateY(-50%); width:20px; height:20px; color:var(--ink-2); pointer-events:none}
+.af-err{margin:12px 0 0; font-size:14.5px; font-weight:700; color:var(--err); line-height:1.5}
+.af-actions{display:grid; gap:8px; margin-top:16px}
+
+/* ===================== 7. 필터 ===================== */
+.filters{display:flex; flex-wrap:wrap; gap:7px; margin:14px 0 10px}
+.fchip{display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:0 13px; border-radius:999px; border:1px solid var(--line-2); background:var(--paper); color:var(--ink-2); font-size:15px; font-weight:700; cursor:pointer}
+.fchip span{font-family:var(--mono); font-size:12.5px; font-weight:600; opacity:.8}
+.fchip[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--navy-ink)}
+.fchip[aria-pressed="true"] span{color:var(--gold-2); opacity:1}
+@media (prefers-color-scheme: dark){
+  .fchip[aria-pressed="true"]{background:var(--gold); border-color:var(--gold); color:#10263A}
+  .fchip[aria-pressed="true"] span{color:#10263A}
+}
+
+/* ===================== 8. 원장 ===================== */
+.ledger{background:var(--paper); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow)}
+.ledger .empty{padding:26px 16px; font-size:15px; color:var(--ink-2); text-align:center; line-height:1.65}
+.entry{min-width:0}
+.entry + .entry{border-top:1px solid var(--line)}
+.entry-btn{display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:9px; align-items:center; width:100%; text-align:left; padding:13px 12px; background:none; border:0; cursor:pointer; color:var(--ink); min-height:64px}
+.entry-btn:active{background:var(--gold-soft)}
+.entry.open .entry-btn{background:var(--gold-soft)}
+.e-no{font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold-deep); white-space:nowrap; align-self:start; padding-top:2px}
+.e-main{min-width:0; display:block}
+.e-meta{display:flex; flex-wrap:wrap; align-items:center; gap:5px 6px}
+.e-date{font-family:var(--mono); font-size:12.5px; color:var(--ink-3)}
+.e-title{display:block; margin-top:6px; font-size:16.5px; font-weight:700; line-height:1.42; letter-spacing:-.005em}
+.e-memo{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:3px; font-size:14.5px; color:var(--ink-2); line-height:1.5}
+.e-amt{font-family:var(--mono); font-size:16px; font-weight:700; color:var(--gold-deep); white-space:nowrap; text-align:right}
+.e-amt small{font-size:12px; font-weight:600}
+.e-amt.zero{color:var(--ink-3)}
+.e-amt.none{color:var(--ink-3); font-weight:500}
+.e-detail{padding:0 14px 16px 67px; border-top:1px dashed var(--line)}
+.e-full{font-size:15.5px; line-height:1.68; color:var(--ink); padding-top:12px}
+.e-meta2{display:grid; gap:3px; margin:10px 0 0; font-size:13.5px; color:var(--ink-2)}
+.e-meta2 > div{display:grid; grid-template-columns:44px minmax(0,1fr); gap:8px; align-items:start}
+.e-meta2 dt{font-weight:700; color:var(--ink-3)}
+.e-meta2 dd{margin:0; min-width:0; line-height:1.55}
+.linkbtn{display:inline; border:0; background:none; padding:0; margin:0; font:inherit; color:var(--gold-deep); font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left}
+.linkbtn.strong{display:inline-flex; align-items:center; min-height:44px; margin-top:5px; font-size:15px}
+.e-note{font-size:13.5px; color:var(--ink-3); line-height:1.55; margin-top:10px}
+.mini-checks{display:flex; flex-wrap:wrap; gap:6px; margin-top:11px}
+.mchk{display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink-3); font-size:12.5px; font-weight:600; line-height:1.35}
+.mchk b{font-family:var(--mono); font-weight:700}
+.mchk.on{color:var(--gold-deep); border-color:var(--gold); background:var(--gold-soft)}
+@keyframes flashNew{0%{background:var(--gold-soft)} 100%{background:transparent}}
+.entry.flash .entry-btn{animation:flashNew 1.8s ease-out 1}
+
+/* ===================== 9. 가치 채점 ===================== */
+.crit-legend{margin-top:14px; padding:14px 15px 13px}
+.cl-row{display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:baseline; gap:8px; padding:6px 0}
+.cl-row + .cl-row{border-top:1px dashed var(--line)}
+.cl-no{font-family:var(--mono); font-size:15px; font-weight:700; color:var(--gold-deep)}
+.cl-t{font-size:15.5px; font-weight:600; line-height:1.45}
+.cl-row b{font-family:var(--mono); font-size:15px; font-weight:700; color:var(--gold-deep); white-space:nowrap}
+.cl-note{margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:13.5px; color:var(--ink-2); line-height:1.62}
+.cl-note b{color:var(--ink)}
+
+.score-list{display:grid; gap:11px; margin-top:13px}
+.scard{position:relative; min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:14px 14px 13px; box-shadow:var(--shadow)}
+.scard.verified{border-color:var(--gold)}
+@keyframes cardPulse{0%{box-shadow:0 0 0 0 var(--gold-soft), var(--shadow)} 45%{box-shadow:0 0 0 6px var(--gold-soft), var(--shadow)} 100%{box-shadow:0 0 0 0 rgba(0,0,0,0), var(--shadow)}}
+.scard.pulse{animation:cardPulse 1.3s ease-out 1}
+.sc-head{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
+.sc-titlewrap{min-width:0}
+.sc-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.s-no{font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold-deep)}
+.sc-title{font-size:16.5px; font-weight:700; line-height:1.42; margin-top:5px; letter-spacing:-.005em}
+.sc-score{flex:0 0 auto; font-family:var(--mono); font-size:24px; font-weight:700; line-height:1.15; color:var(--gold-deep); text-align:right; white-space:nowrap}
+.sc-score small{font-size:13px; font-weight:600; margin-left:2px}
+.sc-score.zero{color:var(--ink-3)}
+.checks{display:grid; gap:8px; margin-top:12px}
+.chk{display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:9px; width:100%; min-height:52px; padding:8px 11px; border:1px solid var(--line-2); border-radius:11px; background:var(--paper); color:var(--ink); text-align:left; cursor:pointer}
+.chk:active{transform:scale(.995)}
+.chk-box{width:24px; height:24px; border-radius:7px; border:1.5px solid var(--line-2); background:var(--field); display:grid; place-items:center; color:transparent}
+.chk-box svg{width:16px; height:16px}
+.chk-t{font-size:15px; font-weight:600; line-height:1.42; min-width:0}
+.chk-t .no{font-family:var(--mono); color:var(--gold-deep); margin-right:4px; font-weight:700}
+.chk-pts{font-family:var(--mono); font-size:13.5px; font-weight:700; color:var(--ink-3); white-space:nowrap}
+.chk[aria-checked="true"]{border-color:var(--gold); background:var(--gold-soft)}
+.chk[aria-checked="true"] .chk-box{background:var(--gold); border-color:var(--gold); color:#10263A}
+.chk[aria-checked="true"] .chk-pts{color:var(--gold-deep)}
+.stamp-row{display:flex; justify-content:flex-end; margin-top:9px}
+.stamp{display:inline-flex; align-items:center; padding:4px 12px 5px; border:3px double var(--gold-deep); border-radius:8px; font-family:var(--serif); font-size:15.5px; font-weight:700; letter-spacing:.08em; color:var(--gold-deep); line-height:1.35; transform:rotate(-5deg); opacity:.92; background:var(--paper)}
+.stamp.pop{animation:stampIn .55s cubic-bezier(.2,1.5,.35,1) both}
+@keyframes stampIn{
+  0%{opacity:0; transform:scale(2.4) rotate(-16deg)}
+  70%{opacity:1; transform:scale(.94) rotate(-4deg)}
+  100%{opacity:.92; transform:scale(1) rotate(-5deg)}
+}
+
+/* 자동이체 관리 */
+.auto-sec{margin-top:26px; padding-top:18px; border-top:1px solid var(--line-2)}
+.auto-sub{font-size:14.5px; color:var(--ink-2); line-height:1.6; margin-top:5px}
+.auto-list{display:grid; gap:9px; margin-top:13px}
+.sw{display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%; min-height:68px; padding:11px 13px; border:1px solid var(--line); border-radius:12px; background:var(--paper); box-shadow:var(--shadow); cursor:pointer; text-align:left; color:var(--ink)}
+.sw-l{min-width:0}
+.sw-name{display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:16px; font-weight:700; line-height:1.4}
+.sw-desc{display:block; margin-top:2px; font-size:13.5px; color:var(--ink-2); line-height:1.45}
+.sw-r{display:flex; align-items:center; gap:7px; flex:0 0 auto}
+.sw-state{font-size:13.5px; font-weight:700; min-width:28px; text-align:right; color:var(--ink-2); white-space:nowrap}
+.sw[aria-checked="true"] .sw-state{color:var(--gold-deep)}
+.sw-pill{position:relative; width:52px; height:30px; border-radius:999px; border:1.5px solid var(--line-2); background:var(--paper-2); transition:background .18s, border-color .18s}
+.sw-pill::after{content:""; position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:50%; background:var(--ink-3); transition:transform .18s, background .18s}
+.sw[aria-checked="true"] .sw-pill{background:var(--gold); border-color:var(--gold)}
+.sw[aria-checked="true"] .sw-pill::after{transform:translateX(22px); background:#10263A}
+
+/* ===================== 10. 계보 ===================== */
+.tree-wrap{margin-top:14px; padding:12px 12px 8px; background:var(--paper); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); min-width:0}
+.tree, .tree ul{list-style:none; margin:0; padding:0}
+.tree > .tnode{min-width:0}
+.tree > .tnode + .tnode{margin-top:9px}
+.tnode{position:relative; min-width:0}
+.tree ul.kids > .tnode{padding-left:22px; padding-top:8px}
+.tree ul.kids > .tnode::before{content:""; position:absolute; left:0; top:30px; width:15px; border-top:1.5px solid var(--line-2)}
+.tree ul.kids > .tnode:not(:last-child)::after{content:""; position:absolute; left:0; top:30px; bottom:0; border-left:1.5px solid var(--line-2)}
+.tbtn{display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; width:100%; text-align:left; min-height:60px; padding:10px 11px 10px 12px; border:1px solid var(--line); border-radius:11px; background:var(--paper); color:var(--ink); cursor:pointer}
+.tbtn:active{background:var(--gold-soft)}
+.tbtn[aria-expanded="true"]{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)}
+.t-top{grid-column:1; grid-row:1; display:flex; align-items:center; gap:5px 6px; flex-wrap:wrap; min-width:0}
+.t-side{grid-column:2; grid-row:1; display:flex; align-items:center; gap:2px; align-self:start; padding-top:1px}
+.t-no{font-family:var(--mono); font-size:14px; font-weight:700; color:var(--gold-deep); white-space:nowrap}
+.t-pt{font-family:var(--mono); font-size:13.5px; font-weight:700; color:var(--gold-deep); white-space:nowrap}
+.t-pt.none{color:var(--ink-3); font-weight:500}
+.t-chev{width:18px; height:18px; flex:0 0 18px; color:var(--ink-3); transition:transform .18s}
+.tbtn[aria-expanded="true"] .t-chev{transform:rotate(180deg)}
+.t-title{grid-column:1 / -1; grid-row:2; display:block; margin-top:5px; font-size:16px; font-weight:700; line-height:1.42}
+.tdetail{margin:8px 0 2px; padding:12px 13px 13px; border:1px dashed var(--line-2); border-radius:11px; background:var(--paper); min-width:0}
+.td-memo{font-size:15px; line-height:1.66; color:var(--ink)}
+.td-meta{margin-top:8px; font-size:13px; color:var(--ink-2); line-height:1.5}
+.t-actions{display:grid; gap:7px; margin-top:12px}
+.branchbtn{display:flex; width:100%; align-items:center; justify-content:center; gap:7px; min-height:48px; padding:0 12px; border:0; border-radius:11px; background:var(--btn-bg); color:var(--btn-ink); font-size:15px; font-weight:700; cursor:pointer}
+.branchbtn svg{width:18px; height:18px}
+.ghostbtn{display:flex; width:100%; align-items:center; justify-content:center; min-height:46px; padding:0 12px; border:1px solid var(--line-2); border-radius:11px; background:transparent; color:var(--ink-2); font-size:14.5px; font-weight:600; cursor:pointer}
+.tree-foot{margin:14px 4px 0; font-size:13.5px; color:var(--ink-2); line-height:1.62}
+
+/* ===================== 10.5 신뢰·안전 — 출처 검증 데모 (v0.2) ===================== */
+.trust-lead{margin-top:14px; padding:14px 15px 13px}
+.trust-lead p{font-size:14.5px; color:var(--ink-2); line-height:1.62}
+.trust-lead b{color:var(--ink)}
+.trust-sum{display:flex; flex-wrap:wrap; gap:6px; margin-top:11px}
+.tsum{display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:0 10px; border-radius:999px; border:1px solid var(--line-2); font-size:13px; font-weight:700; color:var(--ink-2); white-space:nowrap}
+.tsum b{font-family:var(--mono); font-size:14px; color:var(--ink)}
+.tsum.ok{border-color:var(--gold); color:var(--gold-deep); background:var(--gold-soft)}
+.trust-list{display:grid; gap:12px; margin-top:12px}
+.tcard{min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:14px 14px 13px; box-shadow:var(--shadow)}
+.tcard.st-trust{border-color:var(--gold)}
+.tcard.st-block{border-color:var(--line-2)}
+.tcard-top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.tcard-id{font-family:var(--mono); font-size:13px; font-weight:700; color:var(--gold-deep); line-height:24px}
+.tkind{display:inline-flex; align-items:center; min-height:24px; padding:0 9px; border-radius:999px; border:1px solid var(--line-2); background:var(--paper-2); font-size:12.5px; font-weight:800; color:var(--ink); white-space:nowrap; line-height:1}
+.tcard h3{font-size:16.5px; font-weight:700; line-height:1.42; margin-top:8px; letter-spacing:-.005em}
+.tsrc{margin-top:4px; font-size:13px; color:var(--ink-3); line-height:1.5}
+.tmsg{margin-top:9px; padding:10px 12px; border:1px dashed var(--line-2); border-radius:10px; background:var(--paper-2); font-size:15px; line-height:1.6; color:var(--ink)}
+.tclues{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+.tclue{display:inline-flex; align-items:center; padding:4px 9px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink-2); font-size:12.5px; font-weight:600; line-height:1.35}
+.tacts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px}
+.tact{display:flex; align-items:center; justify-content:center; gap:6px; min-height:50px; padding:0 8px; border:1.5px solid var(--line-2); border-radius:11px; background:var(--paper); color:var(--ink); font-size:15px; font-weight:700; cursor:pointer; line-height:1.25}
+.tact:active{transform:scale(.995)}
+.tact svg{width:18px; height:18px; flex:0 0 auto}
+.tact.tr[aria-pressed="true"]{background:var(--gold); border-color:var(--gold); color:#10263A}
+.tact.bl[aria-pressed="true"]{background:var(--navy); border-color:var(--navy); color:var(--navy-ink)}
+.tstamp-row{display:flex; justify-content:flex-end; margin-top:10px}
+.stamp.block{border-color:var(--err); color:var(--err)}
+@media (prefers-color-scheme: dark){
+  .tact.tr[aria-pressed="true"]{background:var(--gold); border-color:var(--gold); color:#10263A}
+  .tact.bl[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:#0A141D}
+}
+
+/* ===================== 11. 고지 · 하단 탭 · 토스트 ===================== */
+.disclaimer{margin:18px 4px 6px; font-size:13px; color:var(--ink-3); line-height:1.65}
+.tabbar{position:fixed; left:0; right:0; bottom:0; z-index:50; background:var(--tabbar); border-top:1px solid rgba(197,155,59,.5); padding-bottom:env(safe-area-inset-bottom); box-shadow:0 -12px 30px -20px rgba(0,0,0,.6)}
+.tabbar-in{max-width:820px; margin:0 auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr))}
+.tab{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:62px; padding:6px 2px 5px; border:0; background:none; color:#A9BAC5; font-family:var(--sans); font-size:12px; font-weight:700; line-height:1.2; cursor:pointer; white-space:nowrap}
+.tab svg{width:24px; height:24px}
+.tab[aria-selected="true"]{color:#F1D48C}
+.tab[aria-selected="true"]::after{content:""; position:absolute; top:0; left:30%; right:30%; height:2.5px; border-radius:0 0 2px 2px; background:#DDB964}
+.tab:active{color:#F7F6F2}
+.toast{position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,12px); z-index:60; max-width:calc(100vw - 32px); padding:11px 16px; border-radius:12px; background:var(--navy); color:var(--navy-ink); border:1px solid var(--gold); font-size:14.5px; font-weight:600; line-height:1.45; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:0 14px 30px -14px rgba(0,0,0,.6)}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+
+/* ===================== 12. 와이드 화면 ===================== */
+@media (min-width: 760px){
+  .shell{padding:0 24px}
+  .cover{padding:34px 36px 28px}
+  .cover-mid{display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,320px); gap:26px; align-items:end}
+  .royalty{margin-top:0}
+  .score-list{grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start}
+  .phead{padding-top:26px}
+  .e-detail{padding-left:67px}
+}
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{animation-duration:.01ms !important; transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body data-tab="cover">
+
+<div class="topbar" id="topbar">
+  <div class="topbar-in">
+    <span class="tb-title">내 지식 통장</span>
+    <span class="tb-stats">
+      <span class="tb-stat">자산 <b data-num="total">840</b><span class="tb-u">pt</span></span>
+      <span class="tb-stat">로열티 <b data-num="royalty">84,000</b><span class="tb-u">원</span></span>
+    </span>
+  </div>
+</div>
+
+<main class="shell">
+
+  <!-- ============ 1. 통장 표지 ============ -->
+  <section id="panel-cover" class="panel" role="tabpanel" aria-labelledby="tab-cover">
+    <article class="cover" aria-label="내 지식 통장 표지">
+      <div class="cover-head">
+        <div class="cover-title">내 지식 통장</div>
+        <div class="cover-owner">체험용 · No. 2026-1224-001</div>
+      </div>
+      <div class="cover-rule"></div>
+      <div class="cover-mid">
+        <div class="cov-main">
+          <div class="cov-label">총 지식 자산 지수</div>
+          <div class="cov-index"><b data-num="total">840</b><span>pt</span></div>
+          <div class="cov-sub">사후 검증 점수 합산 · 검증 자산 <span data-cnt="verified">6</span>건 / 채점 대상 <span data-cnt="scorable">8</span>건</div>
+        </div>
+        <div class="royalty">
+          <div class="roy-top"><span>가상 로열티 (모의 배당)</span><em class="mini-tag">시제품 모의 환산</em></div>
+          <div class="roy-amt"><b data-num="royalty">84,000</b><span>원</span></div>
+          <div class="roy-formula">자산 점수 × 100원 · 실제로 지급되지 않는 가상 수치</div>
+        </div>
+      </div>
+      <section class="gpu" aria-label="GPU 배당 · 교환 가치">
+        <div class="gpu-top"><span>GPU 배당 · 교환 가치</span><em class="mini-tag">시제품 모의 환산</em></div>
+        <div class="gpu-two">
+          <div class="gcell">
+            <div class="gcell-k">기초 GPU 몫</div>
+            <div class="gcell-v"><b data-num="gpuBase">100</b><span>CU/월</span></div>
+            <div class="gcell-s">전 국민 공통 기본 제공</div>
+          </div>
+          <span class="gplus" aria-hidden="true">+</span>
+          <div class="gcell">
+            <div class="gcell-k">추가 GPU 배당</div>
+            <div class="gcell-v"><b data-num="gpuExtra">420</b><span>CU/월</span></div>
+            <div class="gcell-s">자산 지수 × 0.5 CU</div>
+          </div>
+        </div>
+        <div class="gpu-sum">
+          <div class="gsum"><span class="gsum-k">이번 달 GPU 배당</span><span class="gsum-v"><b data-num="gpuTotal">520</b><span>CU</span></span></div>
+          <div class="gsum pts"><span class="gsum-k">교환 가능 포인트</span><span class="gsum-v"><b data-num="gpuPts">5,200</b><span>P</span></span></div>
+        </div>
+        <p class="gpu-note">기초 몫은 누구에게나 똑같이, 추가 배당은 검증된 지식 자산에 비례 · 1 CU = 10 포인트 모의 환산 (물건·서비스 교환용, 실제 지급·결제 없음)</p>
+      </section>
+      <dl class="cover-grid">
+        <div class="cg"><dt>이번 달 출금</dt><dd><b data-cnt="out">7</b>건</dd><small>내 생각·질문</small></div>
+        <div class="cg"><dt>이번 달 입금</dt><dd><b data-cnt="in">1</b>건</dd><small>참고 정보</small></div>
+        <div class="cg"><dt>자동이체 ON</dt><dd><b data-cnt="on">3</b>건</dd><small>허용 스위치</small></div>
+      </dl>
+    </article>
+
+    <section class="sheet legend" aria-labelledby="legendTitle">
+      <h2 class="h-sec" id="legendTitle">이 통장의 다섯 칸</h2>
+      <ul class="legend-list">
+        <li><span class="badge out">출금</span><div><b>내 생각·질문</b><p>내가 세상에 내보낸 글·질문·아이디어</p></div></li>
+        <li><span class="badge in">입금</span><div><b>참고 정보</b><p>내 주의력과 시간을 가져간 정보·영상·책</p></div></li>
+        <li><span class="badge base">기초자산</span><div><b>기존 지식 원금</b><p>이미 살아오며 쌓은 10~30년 치 노하우·강의안·매뉴얼을 예치</p></div></li>
+        <li><span class="badge link">연결</span><div><b>대화·협업</b><p>사람·맥락과 이어진 대화와 연결</p></div></li>
+        <li><span class="badge auto">자동이체</span><div><b>외부 AI·플랫폼 제공</b><p>내 기록이 외부로 빠져나간 흐름</p></div></li>
+      </ul>
+      <p class="legend-note">좋아요·조회수 대신, 시간이 지난 뒤 <b>① 결정이 바뀌었는지 ② 다시 꺼내 봤는지 ③ 남의 문제를 풀었는지</b>로 채점합니다. ‘가치 채점’ 탭에서 직접 눌러 볼 수 있습니다.</p>
+    </section>
+
+    <section class="sheet aival" aria-labelledby="aivalTitle">
+      <h2 class="h-sec" id="aivalTitle">모두의 AI × 가치</h2>
+      <dl class="aival-rows">
+        <div><dt>국민이 얻는 것</dt><dd>내 경험·질문·노하우가 <b>자산·GPU 배당</b>으로 돌아오고, 출처 확인으로 <b>보이스피싱·딥페이크 사기</b> 위험이 줄어듭니다.</dd></div>
+        <div><dt>정부가 얻는 것</dt><dd>무료 AI 배포 비용이 <b>고품질 한국어 현장 지식</b>으로 축적되고, 출처 기반 <b>범죄·허위정보 예방</b>으로 사회적 비용이 줄어듭니다.</dd></div>
+      </dl>
+      <p class="aival-vision">국민 기본권(범죄 예방) + 지식 복리</p>
+    </section>
+
+    <div class="cover-foot">
+      <a id="exportLink" class="export" href="#" download="내-지식-통장-백업.json">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 19h14"/></svg>
+        <span>백업 내보내기 (JSON)</span>
+      </a>
+      <span class="ver">시제품 v0.2 · 2026-12-24</span>
+    </div>
+  </section>
+
+  <!-- ============ 2. 원장 ============ -->
+  <section id="panel-ledger" class="panel" role="tabpanel" aria-labelledby="tab-ledger" hidden>
+    <header class="phead">
+      <h1 class="p-title">입출금 원장</h1>
+      <p class="p-sub">기록 순서대로 한 줄씩. 항목을 누르면 메모와 채점 상태가 펼쳐집니다.</p>
+    </header>
+    <div class="toolbar">
+      <button id="addBtn" type="button" class="primary" aria-expanded="false" aria-controls="addForm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        <span class="add-label">새 기록 적기</span>
+      </button>
+    </div>
+
+    <form id="addForm" class="addform sheet" hidden novalidate>
+      <div class="af-head">
+        <h2 class="af-title">새 기록 적기</h2>
+        <button type="button" class="af-close" id="afClose" aria-label="기록 폼 닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <fieldset class="af-field">
+        <legend class="af-lab">구분</legend>
+        <div class="typepick" id="typePick">
+          <button type="button" class="tpick" data-type="out" aria-pressed="true">출금<small>내 생각</small></button>
+          <button type="button" class="tpick" data-type="in" aria-pressed="false">입금<small>참고 정보</small></button>
+          <button type="button" class="tpick" data-type="base" aria-pressed="false">기초자산<small>기존 노하우</small></button>
+          <button type="button" class="tpick" data-type="link" aria-pressed="false">연결<small>대화·협업</small></button>
+          <button type="button" class="tpick" data-type="auto" aria-pressed="false">자동이체<small>외부 제공</small></button>
+        </div>
+        <p class="af-hint" id="typeHint">출금 · 내가 세상에 내보낸 생각·질문</p>
+      </fieldset>
+      <div class="af-field">
+        <label class="af-lab" for="fTitle">제목</label>
+        <input id="fTitle" class="af-input" type="text" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="예: 내 지식이 쓰일 때 돌아오는 로열티 구조">
+      </div>
+      <div class="af-field">
+        <label class="af-lab" for="fMemo">한 줄 메모</label>
+        <textarea id="fMemo" class="af-input af-area" rows="2" maxlength="240" placeholder="핵심 한 줄, 떠오른 장면, 남겨 둘 질문"></textarea>
+      </div>
+      <div class="af-field">
+        <label class="af-lab" for="fParent">부모 계보 (이어지는 이전 번호)</label>
+        <div class="selwrap">
+          <select id="fParent" class="af-input"></select>
+          <svg class="selchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        <p class="af-hint">고르면 그 생각 아래 가지로 붙습니다. 비워 두면 새 줄기(1-11…)가 됩니다.</p>
+      </div>
+      <p class="af-err" id="fErr" role="alert" hidden></p>
+      <div class="af-actions">
+        <button type="submit" class="primary">기록 저장</button>
+        <button type="button" class="ghost" id="afCancel">취소</button>
+      </div>
+    </form>
+
+    <div class="filters" id="filters" role="group" aria-label="구분 필터"></div>
+    <div class="ledger" id="ledgerList"></div>
+  </section>
+
+  <!-- ============ 3. 가치 채점 ============ -->
+  <section id="panel-score" class="panel" role="tabpanel" aria-labelledby="tab-score" hidden>
+    <header class="phead">
+      <h1 class="p-title">가치 채점</h1>
+      <p class="p-sub">좋아요·조회수 대신, 시간이 지난 뒤 세 가지 질문으로 채점합니다.</p>
+    </header>
+    <div class="sheet crit-legend">
+      <div class="cl-row"><span class="cl-no">①</span><span class="cl-t">실제 결정·행동이 바뀌었나?</span><b>+40 pt</b></div>
+      <div class="cl-row"><span class="cl-no">②</span><span class="cl-t">시간이 지나도 다시 꺼내 봤나?</span><b>+30 pt</b></div>
+      <div class="cl-row"><span class="cl-no">③</span><span class="cl-t">다른 사람의 문제를 풀었나?</span><b>+50 pt</b></div>
+      <p class="cl-note">세 항목을 모두 채운 기록에는 <b>‘검증 자산’</b> 골드 도장이 찍힙니다. 누르는 즉시 자산 지수와 가상 로열티·GPU 배당이 다시 계산됩니다. <b>출금·연결·기초자산</b> 기록만 채점 대상입니다.</p>
+    </div>
+    <div id="scoreList" class="score-list"></div>
+
+    <section class="auto-sec" aria-labelledby="autoTitle">
+      <h2 class="h-sec" id="autoTitle">자동이체 관리</h2>
+      <p class="auto-sub">내 기록을 AI·플랫폼에 넘길지 내가 정합니다. <span class="ex-tag">예시</span> 스위치는 모의 설정입니다.</p>
+      <div id="autoList" class="auto-list"></div>
+    </section>
+  </section>
+
+  <!-- ============ 4. 신뢰·안전 (v0.2) ============ -->
+  <section id="panel-trust" class="panel" role="tabpanel" aria-labelledby="tab-trust" hidden>
+    <header class="phead">
+      <h1 class="p-title">신뢰·안전</h1>
+      <p class="p-sub">출처가 보이면 <b>보이스피싱·딥페이크 사칭·가짜 정보</b>를 가려낼 수 있습니다. 아래 카드에서 직접 판정해 보세요.</p>
+    </header>
+    <div class="sheet trust-lead">
+      <p><b>시연용 모의 카드 3건</b>입니다. 실제 신고·차단 기능이 아니며, 누른 결과는 이 미니앱의 저장값에만 남습니다. 카드를 읽고 <b>출처 신뢰</b>나 <b>신고·차단</b> 버튼을 눌러 도장을 찍어 보세요.</p>
+      <div class="trust-sum" id="trustSum" role="status" aria-live="polite"></div>
+    </div>
+    <div id="trustList" class="trust-list"></div>
+    <p class="disclaimer">※ 실제 서비스에서는 발신 기관의 전자서명·본인인증·AI 생성 표시(워터마크) 같은 출처 정보를 확인하는 구조가 됩니다. 여기 카드와 판정은 개념 시연용 모의 데이터입니다.</p>
+  </section>
+
+  <!-- ============ 5. 계보 ============ -->
+  <section id="panel-tree" class="panel" role="tabpanel" aria-labelledby="tab-tree" hidden>
+    <header class="phead">
+      <h1 class="p-title">생각의 계보</h1>
+      <p class="p-sub">한 사람의 생각이 어떻게 이어지고 가지를 치는지 봅니다. 항목을 누르면 메모와 채점 상태가 펼쳐집니다.</p>
+    </header>
+    <div id="tree" class="tree-wrap"></div>
+    <p class="tree-foot">‘이 생각에서 가지 치기’를 누르면 새 기록 폼이 그 항목을 부모로 선택한 채 열립니다. 가지 번호는 1-04 → 1-04-1 → 1-04-2처럼 붙습니다.</p>
+  </section>
+
+  <footer class="disclaimer">
+    <p>※ 본 시제품 v0.2의 점수·가상 로열티·GPU 배당·교환 포인트·자동이체 스위치·출처 검증 카드는 개념 검증용 모의 데이터입니다. 실제 외부 플랫폼 연동·결제·신고 기능은 포함되어 있지 않습니다.</p>
+  </footer>
+</main>
+
+<nav class="tabbar" role="tablist" aria-label="내 지식 통장 화면">
+  <div class="tabbar-in">
+    <button type="button" class="tab" role="tab" id="tab-cover" data-act="tab" data-tab="cover" aria-selected="true" aria-controls="panel-cover">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H17"/><path d="M9 8.2h4.5"/></svg>
+      <span>표지</span>
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-ledger" data-act="tab" data-tab="ledger" aria-selected="false" aria-controls="panel-ledger">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h2M4 12h2M4 17h2"/><path d="M9 7h11M9 12h11M9 17h11"/></svg>
+      <span>원장</span>
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-score" data-act="tab" data-tab="score" aria-selected="false" aria-controls="panel-score">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.8 5.5-5.7"/></svg>
+      <span>가치 채점</span>
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-trust" data-act="tab" data-tab="trust" aria-selected="false" aria-controls="panel-trust">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19 6v5.5c0 4.2-2.9 7.3-7 8.8-4.1-1.5-7-4.6-7-8.8V6z"/><path d="M8.7 12.2l2.3 2.4 4.3-4.6"/></svg>
+      <span>신뢰·안전</span>
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-tree" data-act="tab" data-tab="tree" aria-selected="false" aria-controls="panel-tree">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="5.5" r="2.3"/><circle cx="7" cy="18.5" r="2.3"/><circle cx="17" cy="12" r="2.3"/><path d="M7 7.8v8.4"/><path d="M7 5.5h3.2a2.3 2.3 0 0 1 2.3 2.3v2"/><path d="M7 18.5h3.2a2.3 2.3 0 0 0 2.3-2.3v-2"/></svg>
+      <span>계보</span>
+    </button>
+  </div>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================ 1. 자료 ============================ */
+  var CRIT = [
+    { c: 'dec',   no: '①', label: '실제 결정·행동이 바뀌었나?', pts: 40 },
+    { c: 'reuse', no: '②', label: '시간이 지나도 다시 꺼내 봤나?', pts: 30 },
+    { c: 'help',  no: '③', label: '다른 사람의 문제를 풀었나?', pts: 50 }
+  ];
+  var TYPE = {
+    out:  { label: '출금',     kind: '내 생각' },
+    'in': { label: '입금',     kind: '참고 정보' },
+    base: { label: '기초자산', kind: '기존 지식 원금' },
+    link: { label: '연결',     kind: '대화·협업' },
+    auto: { label: '자동이체', kind: '외부 제공' }
+  };
+  var TYPE_DESC = {
+    out:  '출금 · 내가 세상에 내보낸 생각·질문',
+    'in': '입금 · 내 주의력과 시간을 가져간 참고 정보',
+    base: '기초자산 · 이미 살아오며 쌓은 10~30년 치 노하우·강의안·매뉴얼을 원금으로 예치',
+    link: '연결 · 사람·맥락과 이어진 대화·협업',
+    auto: '자동이체 · 내 기록이 외부 AI·플랫폼으로 빠져나간 흐름'
+  };
+  var TYPES = ['out', 'in', 'base', 'link', 'auto'];
+  var TABS = ['cover', 'ledger', 'score', 'trust', 'tree'];
+  var FILTERS = [['all', '전체'], ['out', '출금'], ['in', '입금'], ['base', '기초자산'], ['link', '연결'], ['auto', '자동이체']];
+
+  var SWITCHES = [
+    { id: 'crawl', name: '공개 웹 크롤링',     desc: '공개한 글·질문이 검색·크롤러에 수집되도록 허용', on: true },
+    { id: 'train', name: 'AI 모델 학습 활용',  desc: '내 기록이 외부 AI 모델 학습에 쓰이도록 허용',     on: true },
+    { id: 'ads',   name: '제3자 광고 프로파일', desc: '관심사·행태가 광고 맞춤에 활용되도록 허용',        on: false },
+    { id: 'pub',   name: '모두의 AI 공공 기여', desc: '‘모두의 AI’ 공공 학습 데이터로 기여 허용',          on: true }
+  ];
+
+  /* v0.2 — GPU 배당 모의 환산 상수 */
+  var GPU_BASE_CU = 100;   /* 기초 GPU 몫: 전 국민 공통 기본 제공 (모의 CU/월) */
+  var GPU_PER_PT  = 0.5;   /* 추가 GPU 배당: 자산 지수 × 0.5 CU */
+  var CU_TO_POINT = 10;    /* 교환 가능 포인트: 1 CU = 10 포인트 (모의 환산) */
+
+  /* v0.2 — 신뢰·안전: 범죄 예방 출처 검증 모의 카드 3건 (시연용) */
+  var TRUST = [
+    { id: 'c1', kind: '검증된 실제 사람·기관',
+      title: '공식 앱에서 온 본인확인 전자문서',
+      src: '발신 · 주민센터 공식 앱 본인인증 계정',
+      msg: '「전입신고 처리 완료」 전자문서가 도착했습니다. 공식 앱에서 확인해 주세요.',
+      clues: ['공식 앱 안에서 열림', '발신처 전자서명 확인', '금액·비밀번호 요구 없음'] },
+    { id: 'c2', kind: '출처 불명 사칭 계정',
+      title: '‘검찰 수사관’이라며 안전계좌 이체 요구',
+      src: '발신 · 모르는 번호 + 사칭 메신저 계정',
+      msg: '“사건에 연루되셨습니다. 지금 안전계좌로 예치금을 보내지 않으면 체포됩니다.”',
+      clues: ['발신 번호·계정 불일치', '기관은 전화로 송금 요구 안 함', '출처 서명 없음'] },
+    { id: 'c3', kind: 'AI 생성 미표시 콘텐츠',
+      title: '‘유명 CEO가 추천’한 코인 영상',
+      src: '출처 · 원본 없는 익명 계정 재업로드 영상',
+      msg: '“지우기 전에 보세요. 지금 사면 10배 갑니다.”',
+      clues: ['AI 합성 표시(워터마크) 없음', '입모양·목소리 어긋남', '원본 영상 출처 없음'] }
+  ];
+  var TRUST_KEY = 'kp_trust_';
+
+  var DAY0 = Date.parse('2026-12-24T09:00:00+09:00');
+  /* 2026-12-24 초기 샘플 데이터. 저장값이 없을 때만 이 기본값으로 보인다. */
+  var SAMPLES = [
+    { id: '1-00', type: 'out', title: '산업사회 체력 대체 → AI 사고 대체',
+      memo: '산업혁명이 근육(체력)을 기계로 바꿨듯, 이제 AI가 사람의 사고를 대체하는 시대. 대체되는 것은 도구가 아니라 생각의 자리.',
+      parent: null, date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-01', type: 'out', title: '인간의 ABC 3층 vs AI의 2층·텅 빈 3층',
+      memo: '인간은 핵심 신념(A) → 중간 신념(B) → 사고(C)의 3층. AI는 규칙과 출력은 있어도 욕구·상처·유한성이 있는 층이 비어 있다.',
+      parent: '1-00', date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-02', type: 'in', title: '하라리 EDP 대담 — 지능은 요정, 지혜는 소원',
+      memo: '“지능은 요정이다. 모든 꿈을 이뤄 준다. 그러나 꿈을 고르려면 지혜가 필요하다.” — 유발 하라리, 2026년 7월 EDP 창립 50주년 대담.',
+      parent: '1-01', date: '2026-12-24', checks: {} },
+    { id: '1-03', type: 'out', title: '보이지 않던 연결망의 시각화(인드라망·인터넷)',
+      memo: '인드라망 — 그물 매듭의 구슬 하나하나가 서로를 비추는 구조. 숲속 나무들의 균근망, 인터넷, AI까지: 기술은 원래 이어져 있던 연결에 점점 선명한 화면을 달아 주는 과정.',
+      parent: '1-01', date: '2026-12-24', checks: { dec: true, reuse: true, help: false } },
+    { id: '1-04', type: 'out', title: '내 1→1-10000을 담는 ‘정보 통장’ 착안',
+      memo: '돈은 100원만 나가도 은행 통장에 언제·어디로·왜 나갔는지 찍히고 자동이체도 내 손으로 끊을 수 있는데, 내 생각·콘텐츠·대화는 남의 서버에만 쌓이고 내게는 거래내역서가 한 장도 없다. 출금·입금·연결·자동이체 네 칸.',
+      parent: '1-03', date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-05', type: 'auto', title: 'AI 학습 데이터 제공 (모의 자동이체 기록)',
+      memo: '내 공개 글·질문이 외부 AI 모델 학습에 제공된 것으로 가정한 모의 자동이체 기록입니다. 실제 외부 연동은 없습니다.',
+      parent: '1-04', date: '2026-12-24', checks: {}, ex: true },
+    { id: '1-06', type: 'out', title: '모두의 AI × 지식 자산 시스템 구상',
+      memo: '전 국민 무료 ‘모두의 AI’(2026-12-02 확정 · 5개년 ~2030 · 1인 1 AI 에이전트) 위에 개인 지식 통장과 기여도 원장을 얹는 구상.',
+      parent: '1-04', date: '2026-12-24', checks: { dec: false, reuse: false, help: true } },
+    { id: '1-07', type: 'link', title: '오늘 사유 3시간 — 하나의 설계도로 연결',
+      memo: '산업 → AI → 보이지 않던 연결망 → 정보 통장 → 모두의 AI까지. 오후 내내 이어진 사유가 하나의 문명 설계도로 꿰였다. 필통과의 대화 연결.',
+      parent: '1-06', date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-08', type: 'out', title: '지식을 금융 자산으로 — 원장·기여도 평가·정산 3기둥',
+      memo: '땅·원유·음악도 소유권·계량·정산 원장·로열티가 붙고 나서야 자산이 됐다. 인간의 지식·사고 데이터는 지금 그 직전 단계.',
+      parent: '1-04', date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-09', type: 'out', title: '‘모두의 창업’ 제안·책 목차로 확장',
+      memo: '시제품이 가시화되면 2027 ‘모두의 창업’(2026-12-10 발표 · 2027 예산 4,411억 원 · 연 2회 2만 명) 제안과 책 목차로 이어진다.',
+      parent: '1-06', date: '2026-12-24', checks: { dec: true, reuse: true, help: true } },
+    { id: '1-10', type: 'base', title: '현장 경험·강의안 원금 예치',
+      memo: '이미 살아오며 쌓은 10~30년 치 노하우·강의안·매뉴얼을 원금으로 예치한 예시입니다. 예치만으로 점수를 주지 않고, 다시 꺼내 쓰이거나 남의 문제를 풀 때마다 가치가 붙습니다.',
+      parent: null, date: '2026-12-24', checks: {}, ex: true }
+  ];
+
+  var USER_PREFIX = 'kp_entry_';
+  var CHK_PREFIX  = 'kp_chk_';
+  var AUTO_PREFIX = 'kp_auto_';
+  var TAB_KEY = 'kp_tab';
+  var FILTER_KEY = 'kp_filter';
+
+  var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6 10 17.4 19 6.8"/></svg>';
+  var PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+  var CHEV_SVG = '<svg class="t-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6.3 6.3l11.4 11.4"/></svg>';
+
+  /* ============================ 2. 저장 ============================ */
+  var MEM = {};
+  function lsGet(k) {
+    var v = null;
+    try { v = localStorage.getItem(k); } catch (e) {}
+    if (v !== null) return v;
+    return Object.prototype.hasOwnProperty.call(MEM, k) ? MEM[k] : null;
+  }
+  function lsSet(k, v) {
+    MEM[k] = v;
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function lsKeys() {
+    var out = [];
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k) out.push(k); } } catch (e) {}
+    for (var k2 in MEM) { if (Object.prototype.hasOwnProperty.call(MEM, k2) && out.indexOf(k2) < 0) out.push(k2); }
+    return out;
+  }
+
+  /* ============================ 3. 유틸 ============================ */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function prefersReduced() { try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function cmpId(a, b) {
+    var pa = String(a).split('-'), pb = String(b).split('-');
+    var n = Math.max(pa.length, pb.length);
+    for (var i = 0; i < n; i++) {
+      var x = pa[i] !== undefined ? parseInt(pa[i], 10) : -1;
+      var y = pb[i] !== undefined ? parseInt(pb[i], 10) : -1;
+      if (isNaN(x)) x = 0;
+      if (isNaN(y)) y = 0;
+      if (x !== y) return x - y;
+    }
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+
+  /* ============================ 4. 상태 ============================ */
+  var entries = [];
+  var filter = 'all';
+  var expanded = {};
+  var activeTab = 'cover';
+  var formOpen = false;
+  var formType = 'out';
+  var popStampId = null;
+  var popTrustId = null;
+  var exportUrl = '';
+  var shown = { total: null, royalty: null, gpuBase: null, gpuExtra: null, gpuTotal: null, gpuPts: null };
+
+  function sanitizeEntry(e) {
+    var d = e && e.date ? String(e.date) : todayISO();
+    return {
+      id: String(e.id),
+      type: TYPE[e.type] ? e.type : 'out',
+      title: String(e.title || ''),
+      memo: String(e.memo || ''),
+      parent: e.parent ? String(e.parent) : null,
+      date: d,
+      ts: Number(e.ts) || Date.now(),
+      checks: {
+        dec: !!(e.checks && e.checks.dec),
+        reuse: !!(e.checks && e.checks.reuse),
+        help: !!(e.checks && e.checks.help)
+      },
+      sample: false,
+      ex: !!e.ex
+    };
+  }
+  function loadUserEntries() {
+    var list = [];
+    lsKeys().forEach(function (k) {
+      if (k.indexOf(USER_PREFIX) !== 0) return;
+      var raw = lsGet(k);
+      if (!raw) return;
+      try {
+        var e = JSON.parse(raw);
+        if (e && e.id && TYPE[e.type] && e.title) list.push(sanitizeEntry(e));
+      } catch (err) {}
+    });
+    return list;
+  }
+  function buildEntries() {
+    var users = loadUserEntries();
+    var taken = {};
+    users.forEach(function (u) { taken[u.id] = true; });
+    var arr = [];
+    SAMPLES.forEach(function (s, i) {
+      if (taken[s.id]) return;   /* 사용자가 이미 같은 번호(kp_entry_*)를 저장했다면 사용자 기록을 우선한다 */
+      var c = {};
+      if (s.checks) { c = { dec: !!s.checks.dec, reuse: !!s.checks.reuse, help: !!s.checks.help }; }
+      arr.push({
+        id: s.id, type: s.type, title: s.title, memo: s.memo, parent: s.parent,
+        date: s.date, ts: DAY0 + i * 60000, checks: c, sample: true, ex: !!s.ex
+      });
+    });
+    return arr.concat(users);
+  }
+  function getEntry(id) {
+    for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i];
+    return null;
+  }
+  function sortedEntries() {
+    return entries.slice().sort(function (a, b) { return cmpId(a.id, b.id); });
+  }
+  function chronoEntries() {
+    return entries.slice().sort(function (a, b) { return (a.ts - b.ts) || cmpId(a.id, b.id); });
+  }
+
+  /* ============================ 5. 채점 계산 ============================ */
+  function isScorable(e) { return e && (e.type === 'out' || e.type === 'link' || e.type === 'base'); }
+  function critBy(c) { for (var i = 0; i < CRIT.length; i++) if (CRIT[i].c === c) return CRIT[i]; return null; }
+  function checkOn(e, c) {
+    var raw = lsGet(CHK_PREFIX + e.id + '_' + c);
+    if (raw === '1') return true;
+    if (raw === '0') return false;
+    return !!(e.checks && e.checks[c]);
+  }
+  function scoreOf(e) {
+    if (!isScorable(e)) return 0;
+    var s = 0;
+    CRIT.forEach(function (k) { if (checkOn(e, k.c)) s += k.pts; });
+    return s;
+  }
+  function isVerified(e) {
+    if (!isScorable(e)) return false;
+    for (var i = 0; i < CRIT.length; i++) if (!checkOn(e, CRIT[i].c)) return false;
+    return true;
+  }
+  function totals() {
+    var t = 0, vc = 0, sc = 0;
+    entries.forEach(function (e) {
+      if (!isScorable(e)) return;
+      sc++;
+      t += scoreOf(e);
+      if (isVerified(e)) vc++;
+    });
+    return { total: t, verified: vc, scorable: sc };
+  }
+  function monthCounts() {
+    var now = new Date();
+    var mk = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+    var o = 0, inn = 0;
+    entries.forEach(function (e) {
+      if (String(e.date || '').slice(0, 7) === mk) {
+        if (e.type === 'out') o++;
+        else if (e.type === 'in') inn++;
+      }
+    });
+    return { out: o, 'in': inn };
+  }
+  function swById(id) { for (var i = 0; i < SWITCHES.length; i++) if (SWITCHES[i].id === id) return SWITCHES[i]; return null; }
+  function swOn(id) {
+    var raw = lsGet(AUTO_PREFIX + id);
+    if (raw === 'on') return true;
+    if (raw === 'off') return false;
+    var s = swById(id);
+    return !!(s && s.on);
+  }
+  function autoOnCount() {
+    var n = 0;
+    SWITCHES.forEach(function (s) { if (swOn(s.id)) n++; });
+    return n;
+  }
+  /* v0.2 — GPU 배당 모의 계산: 기초 몫(공통) + 추가 배당(자산 비례) → 교환 포인트 */
+  function gpuCalc(t) {
+    var extra = Math.round(t.total * GPU_PER_PT);
+    var total = GPU_BASE_CU + extra;
+    return { base: GPU_BASE_CU, extra: extra, total: total, points: total * CU_TO_POINT };
+  }
+  /* v0.2 — 신뢰·안전 판정 상태 (kp_trust_* 개별 키) */
+  function trustOf(id) {
+    var v = lsGet(TRUST_KEY + id);
+    return (v === 'trust' || v === 'block') ? v : null;
+  }
+  function trustCounts() {
+    var o = { trust: 0, block: 0, none: 0 };
+    TRUST.forEach(function (t) { var s = trustOf(t.id); if (s) o[s]++; else o.none++; });
+    return o;
+  }
+
+  /* ============================ 6. 숫자 · 토스트 ============================ */
+  function setNumber(key, to) {
+    var els = document.querySelectorAll('[data-num="' + key + '"]');
+    if (!els.length) return;
+    var from = shown[key] == null ? to : shown[key];
+    shown[key] = to;
+    els.forEach(function (el) {
+      if (from === to || prefersReduced()) { el.textContent = fmt(to); return; }
+      var start = null, dur = 420;
+      function step(ts) {
+        if (start === null) start = ts;
+        var p = Math.min(1, (ts - start) / dur);
+        var e = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmt(from + (to - from) * e);
+        if (p < 1) requestAnimationFrame(step);
+        else el.textContent = fmt(to);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  function setCounts() {
+    var mc = monthCounts();
+    var t = totals();
+    document.querySelectorAll('[data-cnt="out"]').forEach(function (el) { el.textContent = mc.out; });
+    document.querySelectorAll('[data-cnt="in"]').forEach(function (el) { el.textContent = mc['in']; });
+    document.querySelectorAll('[data-cnt="on"]').forEach(function (el) { el.textContent = autoOnCount(); });
+    document.querySelectorAll('[data-cnt="verified"]').forEach(function (el) { el.textContent = t.verified; });
+    document.querySelectorAll('[data-cnt="scorable"]').forEach(function (el) { el.textContent = t.scorable; });
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  /* ============================ 7. 백업 내보내기 ============================ */
+  function buildBackup(t) {
+    var g = gpuCalc(t);
+    var data = {
+      app: '내 지식 통장', version: 'v0.2', exported_at: new Date().toISOString(),
+      note: '시제품 v0.2 백업 — 점수·가상 로열티·GPU 배당·교환 포인트·자동이체 스위치·출처 검증 카드는 개념 검증용 모의 데이터입니다.',
+      totals: {
+        assetIndex: t.total, mockRoyalty: t.total * 100, currency: 'KRW (모의 환산)', verified: t.verified, scorable: t.scorable,
+        gpu: { baseMonthlyCU: g.base, extraCU: g.extra, totalCU: g.total, exchangePoints: g.points, note: '시제품 모의 환산 (1 CU = 10 포인트)' }
+      },
+      entries: sortedEntries().map(function (e) {
+        var o = { id: e.id, type: e.type, title: e.title, memo: e.memo, parent: e.parent, date: e.date, sample: !!e.sample, example: !!e.ex };
+        if (isScorable(e)) {
+          o.checks = { dec: checkOn(e, 'dec'), reuse: checkOn(e, 'reuse'), help: checkOn(e, 'help') };
+          o.assetScore = scoreOf(e);
+        }
+        return o;
+      }),
+      autoDebit: SWITCHES.map(function (s) { return { id: s.id, name: s.name, state: swOn(s.id) ? '허용' : '차단' }; }),
+      trustDemo: TRUST.map(function (x) {
+        var s = trustOf(x.id);
+        return { id: x.id, kind: x.kind, title: x.title, state: s === 'trust' ? '확인됨' : s === 'block' ? '차단 완료' : '판정 전' };
+      })
+    };
+    return JSON.stringify(data, null, 2);
+  }
+  function updateExport(t) {
+    var a = $('exportLink');
+    if (!a || typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL) return;
+    try {
+      var blob = new Blob([buildBackup(t)], { type: 'application/json' });
+      if (exportUrl) URL.revokeObjectURL(exportUrl);
+      exportUrl = URL.createObjectURL(blob);
+      a.href = exportUrl;
+      a.download = '내-지식-통장-백업-' + todayISO() + '.json';
+    } catch (e) {}
+  }
+
+  /* ============================ 8. 원장 렌더 ============================ */
+  function paintFilters() {
+    var counts = { all: entries.length };
+    TYPES.forEach(function (t) { counts[t] = 0; });
+    entries.forEach(function (e) { if (counts[e.type] != null) counts[e.type]++; });
+    var html = '';
+    FILTERS.forEach(function (f) {
+      html += '<button type="button" class="fchip" data-act="filter" data-f="' + f[0] + '" aria-pressed="' + (filter === f[0] ? 'true' : 'false') + '">' +
+        f[1] + ' <span>' + counts[f[0]] + '</span></button>';
+    });
+    $('filters').innerHTML = html;
+  }
+  function miniChecksHtml(e) {
+    return '<div class="mini-checks">' + CRIT.map(function (k) {
+      var on = checkOn(e, k.c);
+      return '<span class="mchk' + (on ? ' on' : '') + '">' + (on ? '✓' : '·') + ' ' + esc(k.label) + ' <b>+' + k.pts + '</b></span>';
+    }).join('') + '</div>';
+  }
+  function parentLineHtml(e) {
+    var par = e.parent ? getEntry(e.parent) : null;
+    if (par) {
+      return '<button type="button" class="linkbtn" data-act="open-entry" data-id="' + esc(par.id) + '">' + esc(par.id) + '</button> ' + esc(par.title);
+    }
+    return '새 줄기 (뿌리)';
+  }
+  function entryDetailHtml(e) {
+    var html = '';
+    if (e.memo) html += '<p class="e-full">' + esc(e.memo) + '</p>';
+    html += '<dl class="e-meta2">' +
+      '<div><dt>날짜</dt><dd>' + esc(e.date) + '</dd></div>' +
+      '<div><dt>부모</dt><dd>' + parentLineHtml(e) + '</dd></div>' +
+      '</dl>';
+    if (isScorable(e)) {
+      html += miniChecksHtml(e);
+      if (e.type === 'base') html += '<p class="e-note">기초자산은 예치만으로 점수가 붙지 않습니다. 다시 꺼내 쓰이거나 남의 문제를 풀 때마다 가치가 붙습니다.</p>';
+      html += '<br><button type="button" class="linkbtn strong" data-act="goto-score" data-id="' + esc(e.id) + '">가치 채점에서 보기 →</button>';
+    } else if (e.type === 'auto') {
+      html += '<p class="e-note">자동이체 기록은 채점 대상이 아닙니다. 모의 흐름(예시)입니다.</p>';
+    } else {
+      html += '<p class="e-note">입금(참고 정보) 기록은 채점 대상이 아닙니다. 이 기록이 어떤 출금으로 이어졌는지 계보에서 봅니다.</p>';
+    }
+    return html;
+  }
+  function entryHtml(e) {
+    var sc = isScorable(e);
+    var s = sc ? scoreOf(e) : 0;
+    var open = !!expanded[e.id];
+    var badges = '<span class="badge ' + e.type + '">' + TYPE[e.type].label + '</span>';
+    if (e.ex) badges += '<span class="ex-tag">예시</span>';
+    if (sc && isVerified(e)) badges += '<span class="vtag">검증 자산</span>';
+    var amt = sc
+      ? '<span class="e-amt' + (s === 0 ? ' zero' : '') + '">+' + s + '<small> pt</small></span>'
+      : '<span class="e-amt none" aria-label="채점 대상 아님">—</span>';
+    var ds = String(e.date || '').slice(5, 10).replace('-', '.');
+    var h = '<article class="entry' + (open ? ' open' : '') + '" data-entry="' + esc(e.id) + '">';
+    h += '<button type="button" class="entry-btn" data-act="toggle-entry" data-id="' + esc(e.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="det-' + esc(e.id) + '">' +
+      '<span class="e-no">' + esc(e.id) + '</span>' +
+      '<span class="e-main">' +
+        '<span class="e-meta">' + badges + '<span class="e-date">' + esc(ds) + '</span></span>' +
+        '<span class="e-title">' + esc(e.title) + '</span>' +
+        (e.memo ? '<span class="e-memo">' + esc(e.memo) + '</span>' : '') +
+      '</span>' + amt + '</button>';
+    h += '<div class="e-detail" id="det-' + esc(e.id) + '"' + (open ? '' : ' hidden') + '>' + entryDetailHtml(e) + '</div>';
+    h += '</article>';
+    return h;
+  }
+  function renderLedger() {
+    var list = chronoEntries();
+    paintFilters();
+    var shownList = filter === 'all' ? list : list.filter(function (e) { return e.type === filter; });
+    var box = $('ledgerList');
+    if (!shownList.length) {
+      box.innerHTML = '<p class="empty">이 구분의 기록이 아직 없습니다. <b>‘+ 새 기록 적기’</b>로 첫 줄을 남겨 보세요.</p>';
+      return;
+    }
+    box.innerHTML = shownList.map(entryHtml).join('');
+  }
+
+  /* ============================ 9. 가치 채점 렌더 ============================ */
+  function renderScore() {
+    var list = sortedEntries().filter(isScorable);
+    var html = '';
+    list.forEach(function (e) {
+      var s = scoreOf(e);
+      var ver = isVerified(e);
+      var pop = (popStampId === e.id);
+      html += '<article class="scard' + (ver ? ' verified' : '') + '" data-scid="' + esc(e.id) + '">';
+      html += '<div class="sc-head">' +
+        '<div class="sc-titlewrap">' +
+          '<div class="sc-top"><span class="s-no">' + esc(e.id) + '</span><span class="badge sm ' + e.type + '">' + TYPE[e.type].label + '</span></div>' +
+          '<h3 class="sc-title">' + esc(e.title) + '</h3>' +
+        '</div>' +
+        '<div class="sc-score' + (s === 0 ? ' zero' : '') + '">+' + s + '<small>pt</small></div>' +
+      '</div>';
+      html += '<div class="checks">';
+      CRIT.forEach(function (k) {
+        var on = checkOn(e, k.c);
+        html += '<button type="button" class="chk" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-act="toggle-check" data-id="' + esc(e.id) + '" data-c="' + k.c + '">' +
+          '<span class="chk-box" aria-hidden="true">' + CHECK_SVG + '</span>' +
+          '<span class="chk-t"><span class="no">' + k.no + '</span>' + esc(k.label) + '</span>' +
+          '<span class="chk-pts">+' + k.pts + ' pt</span>' +
+        '</button>';
+      });
+      html += '</div>';
+      if (ver) html += '<div class="stamp-row"><span class="stamp' + (pop ? ' pop' : '') + '">검증 자산</span></div>';
+      html += '</article>';
+    });
+    $('scoreList').innerHTML = html;
+    popStampId = null;
+  }
+  function renderAuto() {
+    var html = '';
+    SWITCHES.forEach(function (s) {
+      var on = swOn(s.id);
+      html += '<button type="button" class="sw" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" data-act="toggle-auto" data-id="' + s.id + '">' +
+        '<span class="sw-l">' +
+          '<span class="sw-name">' + esc(s.name) + ' <span class="ex-tag">예시</span></span>' +
+          '<span class="sw-desc">' + esc(s.desc) + '</span>' +
+        '</span>' +
+        '<span class="sw-r">' +
+          '<span class="sw-state">' + (on ? '허용' : '차단') + '</span>' +
+          '<span class="sw-pill" aria-hidden="true"></span>' +
+        '</span>' +
+      '</button>';
+    });
+    $('autoList').innerHTML = html;
+  }
+
+  /* ============================ 9.5 신뢰·안전 렌더 (v0.2) ============================ */
+  function renderTrust() {
+    var c = trustCounts();
+    var sum = $('trustSum');
+    if (sum) {
+      sum.innerHTML =
+        '<span class="tsum ok">확인됨 <b>' + c.trust + '</b></span>' +
+        '<span class="tsum bl">차단 완료 <b>' + c.block + '</b></span>' +
+        '<span class="tsum">판정 전 <b>' + c.none + '</b></span>';
+    }
+    var html = '';
+    TRUST.forEach(function (t, i) {
+      var st = trustOf(t.id);
+      var pop = (popTrustId === t.id);
+      html += '<article class="tcard' + (st === 'trust' ? ' st-trust' : st === 'block' ? ' st-block' : '') + '" data-tcid="' + t.id + '">' +
+        '<div class="tcard-top"><span class="tcard-id">사례 ' + (i + 1) + '</span><span class="tkind">' + esc(t.kind) + '</span></div>' +
+        '<h3>' + esc(t.title) + '</h3>' +
+        '<p class="tsrc">' + esc(t.src) + '</p>' +
+        '<p class="tmsg">' + esc(t.msg) + '</p>' +
+        '<div class="tclues">' + t.clues.map(function (q) { return '<span class="tclue">' + esc(q) + '</span>'; }).join('') + '</div>' +
+        '<div class="tacts">' +
+          '<button type="button" class="tact tr" data-act="trust-set" data-id="' + t.id + '" data-v="trust" aria-pressed="' + (st === 'trust' ? 'true' : 'false') + '">' + CHECK_SVG + '<span>출처 신뢰</span></button>' +
+          '<button type="button" class="tact bl" data-act="trust-set" data-id="' + t.id + '" data-v="block" aria-pressed="' + (st === 'block' ? 'true' : 'false') + '">' + BAN_SVG + '<span>신고·차단</span></button>' +
+        '</div>' +
+        (st ? '<div class="tstamp-row"><span class="stamp' + (st === 'block' ? ' block' : '') + (pop ? ' pop' : '') + '">' + (st === 'trust' ? '확인됨' : '차단 완료') + '</span></div>' : '') +
+      '</article>';
+    });
+    $('trustList').innerHTML = html;
+    popTrustId = null;
+  }
+
+  /* ============================ 10. 계보 렌더 ============================ */
+  function treeDetailHtml(e) {
+    var h = '<p class="td-memo">' + (e.memo ? esc(e.memo) : '메모가 없습니다.') + '</p>';
+    var par = e.parent ? getEntry(e.parent) : null;
+    h += '<p class="td-meta">' + esc(e.date) + ' · ' + (par ? ('부모 ' + esc(par.id) + ' ' + esc(par.title)) : '새 줄기 (뿌리)') + '</p>';
+    if (isScorable(e)) {
+      h += miniChecksHtml(e);
+      if (e.type === 'base') h += '<p class="e-note">기초자산은 예치만으로 점수가 붙지 않습니다. 다시 꺼내 쓰이거나 남의 문제를 풀 때마다 가치가 붙습니다.</p>';
+    } else if (e.type === 'auto') {
+      h += '<p class="e-note">자동이체 기록(예시)은 채점 대상이 아닙니다.</p>';
+    } else {
+      h += '<p class="e-note">입금(참고 정보) 기록은 채점 대상이 아닙니다.</p>';
+    }
+    h += '<div class="t-actions">' +
+      '<button type="button" class="branchbtn" data-act="branch" data-id="' + esc(e.id) + '">' + PLUS_SVG + '<span>이 생각에서 가지 치기</span></button>';
+    if (isScorable(e)) {
+      h += '<button type="button" class="ghostbtn" data-act="goto-score" data-id="' + esc(e.id) + '">가치 채점 보기</button>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function renderTree() {
+    var all = sortedEntries();
+    var ids = {};
+    all.forEach(function (e) { ids[e.id] = e; });
+    var kids = {}, roots = [];
+    all.forEach(function (e) {
+      if (e.parent && ids[e.parent] && e.parent !== e.id) {
+        if (!kids[e.parent]) kids[e.parent] = [];
+        kids[e.parent].push(e);
+      } else {
+        roots.push(e);
+      }
+    });
+    Object.keys(kids).forEach(function (k) { kids[k].sort(function (a, b) { return cmpId(a.id, b.id); }); });
+    roots.sort(function (a, b) { return cmpId(a.id, b.id); });
+
+    function node(e) {
+      var kk = kids[e.id] || [];
+      var open = !!expanded[e.id];
+      var sc = isScorable(e);
+      var s = scoreOf(e);
+      var pt = sc
+        ? '<span class="t-pt' + (s === 0 ? ' none' : '') + '">+' + s + ' pt</span>'
+        : '<span class="t-pt none">—</span>';
+      var h = '<li class="tnode">';
+      h += '<button type="button" class="tbtn" data-act="toggle-entry" data-id="' + esc(e.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="tdet-' + esc(e.id) + '">' +
+        '<span class="t-top">' +
+          '<span class="t-no">' + esc(e.id) + '</span>' +
+          '<span class="badge sm ' + e.type + '">' + TYPE[e.type].label + '</span>' +
+          (e.ex ? '<span class="ex-tag">예시</span>' : '') +
+          (sc && isVerified(e) ? '<span class="vtag">검증 자산</span>' : '') +
+        '</span>' +
+        '<span class="t-side">' + pt + CHEV_SVG + '</span>' +
+        '<span class="t-title">' + esc(e.title) + '</span>' +
+      '</button>';
+      h += '<div class="tdetail" id="tdet-' + esc(e.id) + '"' + (open ? '' : ' hidden') + '>' + treeDetailHtml(e) + '</div>';
+      if (kk.length) h += '<ul class="kids">' + kk.map(node).join('') + '</ul>';
+      h += '</li>';
+      return h;
+    }
+    $('tree').innerHTML = '<ul class="tree">' + roots.map(node).join('') + '</ul>';
+  }
+
+  /* ============================ 11. 전체 렌더 ============================ */
+  function renderAll() {
+    var t = totals();
+    var g = gpuCalc(t);
+    setNumber('total', t.total);
+    setNumber('royalty', t.total * 100);
+    setNumber('gpuBase', g.base);
+    setNumber('gpuExtra', g.extra);
+    setNumber('gpuTotal', g.total);
+    setNumber('gpuPts', g.points);
+    setCounts();
+    updateExport(t);
+    renderLedger();
+    renderScore();
+    renderAuto();
+    renderTree();
+    renderTrust();
+  }
+
+  /* ============================ 12. 탭 · 폼 ============================ */
+  function setTab(t, initial) {
+    if (TABS.indexOf(t) < 0) t = 'cover';
+    activeTab = t;
+    document.body.setAttribute('data-tab', t);
+    TABS.forEach(function (k) {
+      var p = $('panel-' + k);
+      if (p) p.hidden = (k !== t);
+      var b = document.querySelector('.tab[data-tab="' + k + '"]');
+      if (b) b.setAttribute('aria-selected', k === t ? 'true' : 'false');
+    });
+    ssSet(TAB_KEY, t);
+    if (!initial) { try { window.scrollTo(0, 0); } catch (e) {} }
+  }
+
+  function populateParentSelect(selected) {
+    var sel = $('fParent');
+    var html = '<option value="">— 없음 (새 줄기로 기록)</option>';
+    sortedEntries().forEach(function (e) {
+      html += '<option value="' + esc(e.id) + '">' + esc(e.id) + ' · ' + esc(e.title) + '</option>';
+    });
+    sel.innerHTML = html;
+    sel.value = selected || '';
+    if (sel.value !== (selected || '')) sel.value = '';
+  }
+  function setFormType(t) {
+    if (!TYPE[t]) t = 'out';
+    formType = t;
+    var btns = document.querySelectorAll('#typePick .tpick');
+    Array.prototype.forEach.call(btns, function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-type') === t ? 'true' : 'false');
+    });
+    $('typeHint').textContent = TYPE_DESC[t];
+  }
+  function showErr(msg) { var el = $('fErr'); el.textContent = msg; el.hidden = false; }
+  function hideErr() { var el = $('fErr'); el.hidden = true; el.textContent = ''; }
+  function resetForm() {
+    $('fTitle').value = '';
+    $('fMemo').value = '';
+    $('fParent').value = '';
+    setFormType('out');
+  }
+  function openForm(parentId) {
+    formOpen = true;
+    $('addForm').hidden = false;
+    var btn = $('addBtn');
+    btn.setAttribute('aria-expanded', 'true');
+    var lab = btn.querySelector('.add-label');
+    if (lab) lab.textContent = '기록 적는 중…';
+    populateParentSelect(parentId || '');
+    setFormType('out');
+    if (parentId) $('fParent').value = parentId;
+    hideErr();
+    setTimeout(function () {
+      try { $('addForm').scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'start' }); } catch (e) {}
+      setTimeout(function () {
+        try { $('fTitle').focus({ preventScroll: true }); } catch (e) { try { $('fTitle').focus(); } catch (e2) {} }
+      }, 230);
+    }, 40);
+  }
+  function closeForm() {
+    formOpen = false;
+    $('addForm').hidden = true;
+    var btn = $('addBtn');
+    btn.setAttribute('aria-expanded', 'false');
+    var lab = btn.querySelector('.add-label');
+    if (lab) lab.textContent = '새 기록 적기';
+    hideErr();
+  }
+  function nextNoFor(parentId) {
+    var cand, n, k, m, v;
+    if (parentId) {
+      n = 1;
+      do { cand = parentId + '-' + n; n++; } while (getEntry(cand));
+      return cand;
+    }
+    var max = 9;
+    entries.forEach(function (e) {
+      var mm = /^1-(\d+)$/.exec(e.id);
+      if (mm) { v = parseInt(mm[1], 10); if (v > max) max = v; }
+    });
+    k = max + 1;
+    do { cand = '1-' + (k < 10 ? '0' + k : '' + k); k++; } while (getEntry(cand));
+    return cand;
+  }
+  function saveEntry() {
+    var title = $('fTitle').value.replace(/^\s+|\s+$/g, '');
+    var memo = $('fMemo').value.replace(/^\s+|\s+$/g, '');
+    if (!title) { showErr('제목을 입력해 주세요.'); try { $('fTitle').focus(); } catch (e) {} return; }
+    var parent = $('fParent').value || null;
+    if (parent && !getEntry(parent)) parent = null;
+    var id = nextNoFor(parent);
+    var raw = {
+      id: id, type: formType, title: title, memo: memo, parent: parent,
+      date: todayISO(), ts: Date.now(),
+      checks: { dec: false, reuse: false, help: false },
+      sample: false, ex: (formType === 'auto')
+    };
+    lsSet(USER_PREFIX + id, JSON.stringify(raw));
+    entries.push(sanitizeEntry(raw));
+    expanded[id] = true;
+    resetForm();
+    closeForm();
+    if (filter !== 'all') { filter = 'all'; ssSet(FILTER_KEY, 'all'); }
+    renderAll();
+    setTab('ledger');
+    var newId = id;
+    requestAnimationFrame(function () {
+      var row = document.querySelector('.entry[data-entry="' + newId + '"]');
+      if (row) {
+        row.classList.add('flash');
+        try { row.scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
+        setTimeout(function () { row.classList.remove('flash'); }, 1900);
+      }
+    });
+    toast('기록을 저장했습니다 · ' + id + ' · 원장과 계보에 반영');
+  }
+  function branchFrom(id) {
+    var e = getEntry(id);
+    if (!e) return;
+    if (filter !== 'all') { filter = 'all'; ssSet(FILTER_KEY, 'all'); }
+    setTab('ledger');
+    renderLedger();
+    openForm(id);
+    toast('‘' + id + '’ 아래에 가지를 칩니다');
+  }
+
+  /* ============================ 13. 동작 ============================ */
+  function toggleEntry(id) {
+    expanded[id] = !expanded[id];
+    renderLedger();
+    renderTree();
+  }
+  function toggleCheck(id, c) {
+    var e = getEntry(id);
+    if (!e || !isScorable(e)) return;
+    if (!critBy(c)) return;
+    var wasVer = isVerified(e);
+    var nowOn = !checkOn(e, c);
+    lsSet(CHK_PREFIX + id + '_' + c, nowOn ? '1' : '0');
+    var nowVer = isVerified(e);
+    if (nowVer && !wasVer) {
+      popStampId = id;
+      toast('‘검증 자산’ 골드 도장이 찍혔습니다 · 자산 +' + scoreOf(e) + ' pt');
+    }
+    renderAll();
+    var nb = document.querySelector('.chk[data-id="' + id + '"][data-c="' + c + '"]');
+    if (nb) { try { nb.focus({ preventScroll: true }); } catch (err) {} }
+  }
+  function toggleAuto(id) {
+    var sw = swById(id);
+    if (!sw) return;
+    var on = !swOn(id);
+    lsSet(AUTO_PREFIX + id, on ? 'on' : 'off');
+    toast('‘' + sw.name + '’ ' + (on ? '허용' : '차단') + '으로 바꿨습니다');
+    renderAll();
+    var nb = document.querySelector('.sw[data-id="' + id + '"]');
+    if (nb) { try { nb.focus({ preventScroll: true }); } catch (err) {} }
+  }
+  function setTrust(id, v) {
+    var t = null;
+    for (var i = 0; i < TRUST.length; i++) if (TRUST[i].id === id) t = TRUST[i];
+    if (!t || (v !== 'trust' && v !== 'block')) return;
+    var cur = trustOf(id);
+    var next = cur === v ? null : v;
+    lsSet(TRUST_KEY + id, next || 'none');
+    if (next) {
+      popTrustId = id;
+      toast(next === 'trust' ? '‘확인됨’ 도장을 찍었습니다' : '‘차단 완료’ 도장을 찍었습니다');
+    } else {
+      toast('판정을 지웠습니다');
+    }
+    renderTrust();
+    var nb = document.querySelector('.tact[data-id="' + id + '"][data-v="' + v + '"]');
+    if (nb) { try { nb.focus({ preventScroll: true }); } catch (err) {} }
+  }
+  function gotoScore(id) {
+    setTab('score');
+    requestAnimationFrame(function () {
+      var card = document.querySelector('.scard[data-scid="' + id + '"]');
+      if (card) {
+        card.classList.add('pulse');
+        try { card.scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
+        setTimeout(function () { card.classList.remove('pulse'); }, 1500);
+      }
+    });
+  }
+  function openEntry(id) {
+    if (!getEntry(id)) return;
+    expanded[id] = true;
+    if (filter !== 'all') { filter = 'all'; ssSet(FILTER_KEY, 'all'); }
+    renderLedger();
+    requestAnimationFrame(function () {
+      var row = document.querySelector('.entry[data-entry="' + id + '"]');
+      if (row) {
+        row.classList.add('flash');
+        try { row.scrollIntoView({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
+        setTimeout(function () { row.classList.remove('flash'); }, 1800);
+      }
+    });
+  }
+
+  function onDocClick(ev) {
+    var t = ev.target;
+    var el = t && t.closest ? t.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    if (act === 'tab') { setTab(el.getAttribute('data-tab')); return; }
+    if (act === 'toggle-entry') { toggleEntry(id); return; }
+    if (act === 'toggle-check') { toggleCheck(id, el.getAttribute('data-c')); return; }
+    if (act === 'toggle-auto') { toggleAuto(id); return; }
+    if (act === 'trust-set') { setTrust(id, el.getAttribute('data-v')); return; }
+    if (act === 'filter') { filter = el.getAttribute('data-f') || 'all'; ssSet(FILTER_KEY, filter); renderLedger(); return; }
+    if (act === 'goto-score') { gotoScore(id); return; }
+    if (act === 'branch') { branchFrom(id); return; }
+    if (act === 'open-entry') { openEntry(id); return; }
+  }
+
+  function bind() {
+    document.addEventListener('click', onDocClick);
+    $('addBtn').addEventListener('click', function () { if (formOpen) closeForm(); else openForm(null); });
+    $('afCancel').addEventListener('click', closeForm);
+    $('afClose').addEventListener('click', closeForm);
+    $('addForm').addEventListener('submit', function (ev) { ev.preventDefault(); saveEntry(); });
+    $('typePick').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[data-type]') : null;
+      if (!b) return;
+      setFormType(b.getAttribute('data-type'));
+    });
+    $('fTitle').addEventListener('input', function () { if (!$('fErr').hidden) hideErr(); });
+    $('exportLink').addEventListener('click', function () { updateExport(totals()); });
+  }
+
+  /* ============================ 14. 시작 ============================ */
+  function init() {
+    entries = buildEntries();
+    var st = ssGet(TAB_KEY);
+    if (TABS.indexOf(st) < 0) st = 'cover';
+    var sf = ssGet(FILTER_KEY);
+    filter = 'all';
+    for (var i = 0; i < FILTERS.length; i++) if (FILTERS[i][0] === sf) filter = sf;
+    bind();
+    setFormType('out');
+    renderAll();
+    setTab(st, true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
